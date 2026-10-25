@@ -20,6 +20,14 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Database setup
+
+The todo API stores records in MongoDB. Copy `.env.example` to `.env.local` and
+replace the placeholder values in `MONGODB_URI` with your MongoDB connection
+string. Ensure your MongoDB user has access to the `todo-app` database and that
+your IP address is allowed by your MongoDB network access settings. Restart the
+development server after changing `.env.local`.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

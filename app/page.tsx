@@ -6,56 +6,87 @@ import axios from "axios";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
+interface TodoRecord {
+  _id: string;
+  title: string;
+  description: string;
+  isCompleted: boolean;
+}
+
+const getErrorMessage = (error: unknown, fallback: string) => {
+  if (axios.isAxiosError<{ message?: string }>(error)) {
+    return error.response?.data?.message ?? fallback;
+  }
+  return error instanceof Error ? error.message : fallback;
+};
+
 export default function Home() {
   const [formData, setFormData] = useState({
     title: "",
     description: "",
   });
 
-  const [todoData, setTodoData] = useState([]);
-
-  const fetchTodo = async () => {
-    const response = await axios.get("/api");
-    setTodoData(response.data.todos);
-  }
+  const [todoData, setTodoData] = useState<TodoRecord[]>([]);
 
   const deleteTodo = async (id: string) => {
-    const response = await axios.delete("/api", {
-      data: { id: id }
-    });
-    toast.success(response.data.message);
-    await fetchTodo();
+    try {
+      const response = await axios.delete("/api", { data: { id } });
+      toast.success(response.data.message);
+      setTodoData((todos) => todos.filter((todo) => todo._id !== id));
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Unable to delete the todo."));
+    }
   }
 
   const completeTodo = async (id: string) => {
-    const response = await axios.put("/api", { id: id });
-    toast.success(response.data.message);
-    await fetchTodo();
+    try {
+      const response = await axios.put<{ message: string; todo: TodoRecord }>("/api", { id });
+      toast.success(response.data.message);
+      setTodoData((todos) =>
+        todos.map((todo) => todo._id === id ? response.data.todo : todo)
+      );
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Unable to update the todo."));
+    }
   }
     
   useEffect(() => {
-    fetchTodo();
-  },[])
+    let isMounted = true;
+    const loadTodos = async () => {
+      try {
+        const response = await axios.get<{ todos: TodoRecord[] }>("/api");
+        if (isMounted) setTodoData(response.data.todos);
+      } catch (error) {
+        if (isMounted) {
+          toast.error(getErrorMessage(error, "Unable to load todos."));
+        }
+      }
+    };
+
+    void loadTodos();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const onChangeHandler = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const name = e.target.name;
     const value = e.target.value;
     setFormData(form => ({ ...form, [name]: value }));
-    console.log(formData);
   }
 
   const onSubmitHandler = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     try {
-      const response = await axios.post("/api",formData);
+      const response = await axios.post<{ message: string; todo: TodoRecord }>("/api", formData);
       toast.success(response.data.message);
+      setTodoData((todos) => [response.data.todo, ...todos]);
       setFormData({
         title: "",
         description: "",
       });
-      await fetchTodo();
     } catch (error) {
-      toast.error('error')
+      toast.error(getErrorMessage(error, "Unable to save the todo."));
     }
   }
 
@@ -93,9 +124,9 @@ export default function Home() {
             </tr>
           </thead>
           <tbody>
-            {todoData.map((item: any, index: number) => {
+            {todoData.map((item, index) => {
               return (
-                <Todo key={index} id={index} title={item.title} description={item.description} complete={item.isCompleted} mongoId={item._id} deleteTodo={deleteTodo} completeTodo={completeTodo}/>
+                <Todo key={item._id} id={index} title={item.title} description={item.description} complete={item.isCompleted} mongoId={item._id} deleteTodo={deleteTodo} completeTodo={completeTodo}/>
               )
             })}
             </tbody>
